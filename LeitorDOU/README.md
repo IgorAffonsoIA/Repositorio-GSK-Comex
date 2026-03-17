@@ -51,7 +51,7 @@ cd Repositorio-GSK-Comex
 
 OU
 
-### Baixar o executável *`LeitorDOU.exe`*
+### Baixar o executável `LeitorDOU.exe`
 
 ---
 
