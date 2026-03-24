@@ -1,2 +1,2 @@
 # Repositório-GSK-Comex
-Repositório central do setor, reunindo projetos, templates, scripts e documentações. Atua como um hub para padronização, reutilização de código e compartilhamento de conhecimento, facilitando a colaboração, manutenção e escalabilidade das soluções internas.
+Repositório central do setor, responsável por consolidar projetos, templates, scripts e documentações em um único ambiente organizado. Funciona como um hub estratégico para padronização de processos, promoção da reutilização de código e disseminação de conhecimento entre as equipes. Seu objetivo é fortalecer a colaboração, simplificar a manutenção e garantir a escalabilidade e consistência das soluções internas.
