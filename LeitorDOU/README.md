@@ -30,7 +30,7 @@ pip install requests
 
 ---
 
-## 🚀 Como usar
+##  Como usar
 
 ### Versão Terminal (`LeitorDOU.py`)
 
