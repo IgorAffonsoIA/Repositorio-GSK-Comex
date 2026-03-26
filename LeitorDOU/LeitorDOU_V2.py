@@ -1,0 +1,606 @@
+from datetime import date, datetime
+import requests
+import zipfile
+import io
+import xml.etree.ElementTree as ET
+import re
+import threading
+import webbrowser
+import tkinter as tk
+import tkinter.font as tkFont
+from tkinter import ttk, scrolledtext, messagebox
+
+# ─── CONSTANTES ───────────────────────────────────────────────────────────────
+
+URL_LOGIN    = "https://inlabs.in.gov.br/logar.php"
+URL_DOWNLOAD = "https://inlabs.in.gov.br/index.php?p="
+
+CORES = {
+    "bg":           "#0F1117",
+    "sidebar":      "#161B27",
+    "card":         "#1C2333",
+    "border":       "#2A3347",
+    "accent":       "#3B82F6",
+    "accent_dark":  "#2563EB",
+    "text":         "#E2E8F0",
+    "text_muted":   "#64748B",
+    "success":      "#22C55E",
+    "warning":      "#F59E0B",
+    "danger":       "#EF4444",
+    "highlight":    "#FACC15",
+}
+
+# ─── LÓGICA ───────────────────────────────────────────────────────────────────
+
+def limpar_html(texto):
+    texto = re.sub(r'<[^>]+>', '', texto)
+    texto = re.sub(r'\s+', ' ', texto)
+    return texto.strip()
+
+
+def fazer_download(session, data_completa, tipo_dou, palavras,
+                   callback_resultado, callback_log,
+                   callback_progresso, callback_fim):
+
+    cookie = session.cookies.get('inlabs_session_cookie')
+    if not cookie:
+        callback_log("Sessão inválida.", "danger")
+        callback_fim(None)
+        return
+
+    secoes    = tipo_dou.split()
+    total_enc = 0
+    n_secoes  = len(secoes)
+
+    for i, secao in enumerate(secoes):
+        callback_progresso(i / n_secoes, f"Analisando {secao}…")
+        callback_log(f"▶  Seção {secao}", "accent")
+
+        url = (URL_DOWNLOAD + data_completa
+               + "&dl=" + data_completa + "-" + secao + ".zip")
+        cab = {"Cookie": f"inlabs_session_cookie={cookie}",
+               "origem": "736372697074"}
+
+        try:
+            resp = session.get(url, headers=cab, timeout=15)
+        except requests.exceptions.RequestException:
+            callback_log(f"  Erro de rede em {secao}.", "danger")
+            continue
+
+        if resp.status_code != 200 or not resp.content:
+            callback_log(f"  Sem publicação para {secao}.", "muted")
+            continue
+
+        try:
+            with zipfile.ZipFile(io.BytesIO(resp.content)) as z:
+                xmls = [n for n in z.namelist() if n.endswith(".xml")]
+                for j, nome in enumerate(xmls):
+                    callback_progresso(
+                        (i + (j + 1) / max(len(xmls), 1)) / n_secoes,
+                        f"{secao} — {nome}"
+                    )
+                    try:
+                        xml_data = z.read(nome).decode("utf-8")
+                        enc = _analisar_xml(
+                            xml_data, palavras,
+                            callback_resultado, callback_log
+                        )
+                        total_enc += enc
+                    except Exception as e:
+                        callback_log(f"  Erro XML {nome}: {e}", "danger")
+        except zipfile.BadZipFile:
+            callback_log(f"  ZIP inválido em {secao}.", "danger")
+
+    callback_progresso(1.0, "Concluído.")
+    callback_fim(total_enc)
+
+
+def _analisar_xml(xml_data, palavras, callback_resultado, callback_log):
+    encontrados = 0
+    try:
+        root = ET.fromstring(xml_data)
+    except ET.ParseError:
+        return 0
+
+    for article in root.findall(".//article"):
+        secao  = article.attrib.get("pubName",     "—")
+        pagina = article.attrib.get("numberPage",  "—")
+        orgao  = article.attrib.get("artCategory", "—")
+        link   = article.attrib.get("pdfPage",     "")
+        titulo = article.findtext(".//Identifica") or "—"
+        texto  = article.findtext(".//Texto")
+
+        if not texto:
+            continue
+
+        texto_limpo = limpar_html(texto)
+
+        for palavra in palavras:
+            pos = texto_limpo.lower().find(palavra.lower())
+            if pos == -1:
+                continue
+
+            encontrados += 1
+            ini    = max(pos - 120, 0)
+            fim    = pos + 120
+            trecho = texto_limpo[ini:fim]
+            pos_rel = pos - ini
+
+            callback_resultado({
+                "palavra":     palavra,
+                "secao":       secao,
+                "pagina":      pagina,
+                "orgao":       orgao,
+                "titulo":      titulo,
+                "link":        link,
+                "trecho":      trecho,
+                "pos_rel":     pos_rel,
+                "palavra_len": len(palavra),
+            })
+
+    return encontrados
+
+
+# ─── Interface ────────────────────────────────────────────────────────────────
+
+class App(tk.Tk):
+    def __init__(self):
+        super().__init__()
+
+        self.title("Leitor do DOU — INLABS")
+        self.geometry("1180x720")
+        self.minsize(900, 600)
+        self.configure(bg=CORES["bg"])
+
+        self.session    = requests.Session()
+        self.resultados = []
+
+        self._build_fonts()
+        self._build_layout()
+
+    # ── Fontes ──────────────────────────────────────────────────────────────
+
+    def _build_fonts(self):
+        self.font_title   = tkFont.Font(family="Segoe UI", size=15, weight="bold")
+        self.font_label   = tkFont.Font(family="Segoe UI", size=9)
+        self.font_mono    = tkFont.Font(family="Consolas",  size=9)
+        self.font_small   = tkFont.Font(family="Segoe UI", size=8)
+        self.font_section = tkFont.Font(family="Segoe UI", size=8, weight="bold")
+
+    # ── Layout principal ─────────────────────────────────────────────────────
+
+    def _build_layout(self):
+        self.sidebar = tk.Frame(self, bg=CORES["sidebar"], width=300)
+        self.sidebar.pack(side="left", fill="y")
+        self.sidebar.pack_propagate(False)
+
+        self.content = tk.Frame(self, bg=CORES["bg"])
+        self.content.pack(side="left", fill="both", expand=True)
+
+        self._build_sidebar()
+        self._build_content()
+
+    # ── Sidebar ──────────────────────────────────────────────────────────────
+
+    def _build_sidebar(self):
+        pad = {"padx": 20}
+
+        tk.Frame(self.sidebar, bg=CORES["accent"], height=3).pack(fill="x")
+
+        tk.Label(
+            self.sidebar, text="⚡ DOU Reader",
+            font=self.font_title, fg=CORES["text"], bg=CORES["sidebar"],
+        ).pack(anchor="w", padx=20, pady=(18, 2))
+
+        sub_row = tk.Frame(self.sidebar, bg=CORES["sidebar"])
+        sub_row.pack(anchor="w", padx=20, pady=(0, 16), fill="x")
+
+        tk.Label(
+            sub_row, text="Diário Oficial da União — INLABS",
+            font=self.font_small, fg=CORES["text_muted"], bg=CORES["sidebar"],
+        ).pack(side="left")
+
+        self.lbl_conexao = tk.Label(
+            sub_row, text="● Desconectado",
+            font=self.font_small, fg=CORES["danger"], bg=CORES["sidebar"],
+        )
+        self.lbl_conexao.pack(side="right", padx=(0, 4))
+
+        self._separator(self.sidebar)
+
+        # Credenciais
+        self._section_label(self.sidebar, "CREDENCIAIS")
+        self._field_label(self.sidebar, "E-mail INLABS")
+        self.entry_email = self._entry(self.sidebar)
+        self.entry_email.pack(fill="x", **pad, pady=(2, 10))
+
+        self._field_label(self.sidebar, "Senha")
+        self.entry_senha = self._entry(self.sidebar, show="*")
+        self.entry_senha.pack(fill="x", **pad, pady=(2, 10))
+
+        self._separator(self.sidebar)
+
+        # Parâmetros
+        self._section_label(self.sidebar, "PARÂMETROS")
+        self._field_label(self.sidebar, "Data (DD/MM/AAAA)")
+        self.entry_data = self._entry(self.sidebar)
+        self.entry_data.insert(0, date.today().strftime("%d/%m/%Y"))
+        self.entry_data.pack(fill="x", **pad, pady=(2, 10))
+
+        self._field_label(self.sidebar, "Seções do DOU")
+        self.entry_secoes = self._entry(self.sidebar)
+        self.entry_secoes.insert(0, "DO1 DO1E")
+        self.entry_secoes.pack(fill="x", **pad, pady=(2, 10))
+
+        self._separator(self.sidebar)
+
+        # Palavras-chave
+        self._section_label(self.sidebar, "PALAVRAS-CHAVE")
+        tk.Label(
+            self.sidebar, text="Uma por linha",
+            font=self.font_small, fg=CORES["text_muted"], bg=CORES["sidebar"],
+        ).pack(anchor="w", padx=20)
+
+        self.text_palavras = tk.Text(
+            self.sidebar, height=6,
+            font=self.font_mono,
+            bg=CORES["card"], fg=CORES["text"],
+            insertbackground=CORES["accent"],
+            relief="flat", bd=0,
+            highlightthickness=1,
+            highlightbackground=CORES["border"],
+            highlightcolor=CORES["accent"],
+        )
+        self.text_palavras.insert("1.0", "ANVISA\nGLAXOSMITHKLINE")
+        self.text_palavras.pack(fill="x", padx=20, pady=(4, 16))
+
+        # Botão principal
+        self.btn_buscar = tk.Button(
+            self.sidebar,
+            text="▶  Iniciar Busca",
+            font=tkFont.Font(family="Segoe UI", size=10, weight="bold"),
+            fg="white", bg=CORES["accent"],
+            activebackground=CORES["accent_dark"],
+            activeforeground="white",
+            relief="flat", cursor="hand2",
+            command=self._iniciar_busca, pady=10,
+        )
+        self.btn_buscar.pack(fill="x", padx=20, pady=(0, 8))
+
+        self.btn_limpar = tk.Button(
+            self.sidebar, text="Limpar Resultados",
+            font=self.font_label,
+            fg=CORES["text_muted"], bg=CORES["sidebar"],
+            activebackground=CORES["card"],
+            activeforeground=CORES["text"],
+            relief="flat", cursor="hand2",
+            command=self._limpar,
+        )
+        self.btn_limpar.pack(fill="x", padx=20, pady=(0, 16))
+
+    # ── Conteúdo (abas) ──────────────────────────────────────────────────────
+
+    def _build_content(self):
+        top = tk.Frame(self.content, bg=CORES["bg"], height=48)
+        top.pack(fill="x")
+        top.pack_propagate(False)
+
+        self.lbl_contagem = tk.Label(
+            top, text="0 resultados",
+            font=tkFont.Font(family="Segoe UI", size=10, weight="bold"),
+            fg=CORES["text_muted"], bg=CORES["bg"],
+        )
+        self.lbl_contagem.pack(side="left", padx=20, pady=12)
+
+        style = ttk.Style()
+        style.theme_use("default")
+        style.configure("Dark.TNotebook", background=CORES["bg"], borderwidth=0)
+        style.configure(
+            "Dark.TNotebook.Tab",
+            background=CORES["card"], foreground=CORES["text_muted"],
+            padding=[14, 6], borderwidth=0,
+        )
+        style.map(
+            "Dark.TNotebook.Tab",
+            background=[("selected", CORES["accent"])],
+            foreground=[("selected", "white")],
+        )
+
+        self.notebook = ttk.Notebook(self.content, style="Dark.TNotebook")
+        self.notebook.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+
+        self.frame_resultados = tk.Frame(self.notebook, bg=CORES["bg"])
+        self.notebook.add(self.frame_resultados, text="  Resultados  ")
+        self._build_aba_resultados()
+
+        self.frame_log = tk.Frame(self.notebook, bg=CORES["bg"])
+        self.notebook.add(self.frame_log, text="  Log  ")
+        self._build_aba_log()
+
+    def _build_aba_resultados(self):
+        cols = ("Palavra", "Secao", "Pagina", "Orgao", "Titulo")
+
+        frame = tk.Frame(self.frame_resultados, bg=CORES["bg"])
+        frame.pack(fill="both", expand=True)
+
+        style = ttk.Style()
+        style.configure(
+            "Dark.Treeview",
+            background=CORES["card"], foreground=CORES["text"],
+            fieldbackground=CORES["card"], rowheight=28, borderwidth=0,
+            font=("Segoe UI", 9),
+        )
+        style.configure(
+            "Dark.Treeview.Heading",
+            background=CORES["sidebar"], foreground=CORES["text_muted"],
+            relief="flat", font=("Segoe UI", 8, "bold"),
+        )
+        style.map(
+            "Dark.Treeview",
+            background=[("selected", CORES["accent"])],
+            foreground=[("selected", "white")],
+        )
+
+        self.tree = ttk.Treeview(
+            frame, columns=cols, show="headings", style="Dark.Treeview",
+        )
+
+        labels  = ("Palavra", "Seção", "Página", "Órgão", "Título")
+        widths  = [90, 60, 60, 200, 320]
+        for col, lbl, w in zip(cols, labels, widths):
+            self.tree.heading(col, text=lbl)
+            self.tree.column(col, width=w, anchor="w")
+
+        vsb = ttk.Scrollbar(frame, orient="vertical",   command=self.tree.yview)
+        hsb = ttk.Scrollbar(frame, orient="horizontal", command=self.tree.xview)
+        self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
+
+        vsb.pack(side="right",  fill="y")
+        hsb.pack(side="bottom", fill="x")
+        self.tree.pack(fill="both", expand=True)
+        self.tree.bind("<<TreeviewSelect>>", self._on_select)
+
+        # Painel de detalhe
+        self.frame_detalhe = tk.Frame(
+            self.frame_resultados, bg=CORES["sidebar"], height=160
+        )
+        self.frame_detalhe.pack(fill="x")
+        self.frame_detalhe.pack_propagate(False)
+
+        tk.Label(
+            self.frame_detalhe, text="TRECHO",
+            font=self.font_section, fg=CORES["text_muted"], bg=CORES["sidebar"],
+        ).pack(anchor="w", padx=16, pady=(10, 2))
+
+        self.txt_trecho = tk.Text(
+            self.frame_detalhe,
+            font=self.font_mono, bg=CORES["sidebar"], fg=CORES["text"],
+            relief="flat", bd=0, wrap="word", height=5, state="disabled",
+        )
+        self.txt_trecho.pack(fill="x", padx=16, pady=(0, 10))
+        self.txt_trecho.tag_configure(
+            "destaque", foreground=CORES["highlight"],
+            font=tkFont.Font(family="Consolas", size=9, weight="bold")
+        )
+        self.txt_trecho.tag_configure(
+            "link", foreground=CORES["accent"],
+            font=tkFont.Font(family="Consolas", size=9, underline=True)
+        )
+        self.txt_trecho.tag_bind("link", "<Enter>",
+            lambda e: self.txt_trecho.configure(cursor="hand2"))
+        self.txt_trecho.tag_bind("link", "<Leave>",
+            lambda e: self.txt_trecho.configure(cursor=""))
+        self.txt_trecho.tag_bind("link", "<Button-1>", self._abrir_link)
+
+    def _build_aba_log(self):
+        self.txt_log = scrolledtext.ScrolledText(
+            self.frame_log,
+            font=self.font_mono, bg=CORES["card"], fg=CORES["text"],
+            insertbackground=CORES["accent"],
+            relief="flat", bd=0, state="disabled",
+        )
+        self.txt_log.pack(fill="both", expand=True, padx=10, pady=10)
+
+        self.txt_log.tag_configure("accent",  foreground=CORES["accent"])
+        self.txt_log.tag_configure("success", foreground=CORES["success"])
+        self.txt_log.tag_configure("warning", foreground=CORES["warning"])
+        self.txt_log.tag_configure("danger",  foreground=CORES["danger"])
+        self.txt_log.tag_configure("muted",   foreground=CORES["text_muted"])
+
+    # ── Helpers de UI ────────────────────────────────────────────────────────
+
+    def _entry(self, parent, **kw):
+        return tk.Entry(
+            parent,
+            font=self.font_label,
+            bg=CORES["card"], fg=CORES["text"],
+            insertbackground=CORES["accent"],
+            relief="flat", bd=0,
+            highlightthickness=1,
+            highlightbackground=CORES["border"],
+            highlightcolor=CORES["accent"],
+            **kw,
+        )
+
+    def _separator(self, parent):
+        tk.Frame(parent, bg=CORES["border"], height=1).pack(
+            fill="x", padx=20, pady=10
+        )
+
+    def _section_label(self, parent, text):
+        tk.Label(
+            parent, text=text,
+            font=self.font_section, fg=CORES["accent"], bg=CORES["sidebar"],
+        ).pack(anchor="w", padx=20, pady=(6, 4))
+
+    def _field_label(self, parent, text):
+        tk.Label(
+            parent, text=text,
+            font=self.font_small, fg=CORES["text_muted"], bg=CORES["sidebar"],
+        ).pack(anchor="w", padx=20)
+
+    # ── Ações ────────────────────────────────────────────────────────────────
+
+    def _iniciar_busca(self):
+        email        = self.entry_email.get().strip()
+        senha        = self.entry_senha.get().strip()
+        data_input   = self.entry_data.get().strip()
+        secoes       = self.entry_secoes.get().strip()
+        palavras_raw = self.text_palavras.get("1.0", "end").strip()
+        palavras     = [p.strip() for p in palavras_raw.splitlines() if p.strip()]
+
+        if not email or not senha:
+            messagebox.showwarning("Atenção", "Preencha e-mail e senha.")
+            return
+        if not re.match(r"\d{2}/\d{2}/\d{4}", data_input):
+            messagebox.showwarning("Atenção", "Data inválida. Use DD/MM/AAAA.")
+            return
+        try:
+            data_iso = datetime.strptime(data_input, "%d/%m/%Y").strftime("%Y-%m-%d")
+        except ValueError:
+            messagebox.showwarning("Atenção", "Data inválida. Use DD/MM/AAAA.")
+            return
+        if not palavras:
+            messagebox.showwarning("Atenção", "Informe ao menos uma palavra-chave.")
+            return
+
+        self.btn_buscar.configure(state="disabled", text="Buscando...")
+        self._log("Iniciando sessão…", "muted")
+        self.notebook.select(self.frame_log)
+
+        def run():
+            try:
+                self.session.post(
+                    URL_LOGIN,
+                    data={"email": email, "password": senha},
+                    headers={
+                        "Content-Type": "application/x-www-form-urlencoded",
+                        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                    },
+                    timeout=15,
+                )
+                cookie = self.session.cookies.get("inlabs_session_cookie")
+                if not cookie:
+                    self._log("Login ou senha incorretos.", "danger")
+                    self.after(0, lambda: self.lbl_conexao.configure(
+                        text="● Desconectado", fg=CORES["danger"]))
+                    self._finalizar_busca(None)
+                    return
+
+                self._log("Login realizado com sucesso.", "success")
+                self.after(0, lambda: self.lbl_conexao.configure(
+                    text="● Conectado", fg=CORES["success"]))
+
+                fazer_download(
+                    session=self.session,
+                    data_completa=data_iso,
+                    tipo_dou=secoes,
+                    palavras=palavras,
+                    callback_resultado=self._adicionar_resultado,
+                    callback_log=self._log,
+                    callback_progresso=self._atualizar_progresso,
+                    callback_fim=self._finalizar_busca,
+                )
+            except requests.exceptions.ConnectionError:
+                self._log("Erro de conexão. Verifique a internet.", "danger")
+                self.after(0, lambda: self.lbl_conexao.configure(
+                    text="● Desconectado", fg=CORES["danger"]))
+                self._finalizar_busca(None)
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def _limpar(self):
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+        self.resultados.clear()
+        self.txt_log.configure(state="normal")
+        self.txt_log.delete("1.0", "end")
+        self.txt_log.configure(state="disabled")
+        self.txt_trecho.configure(state="normal")
+        self.txt_trecho.delete("1.0", "end")
+        self.txt_trecho.configure(state="disabled")
+        self.lbl_contagem.configure(text="0 resultados", fg=CORES["text_muted"])
+
+    # ── Callbacks (thread-safe via after) ────────────────────────────────────
+
+    def _log(self, msg, tag="text"):
+        def _do():
+            self.txt_log.configure(state="normal")
+            self.txt_log.insert("end", msg + "\n", tag)
+            self.txt_log.see("end")
+            self.txt_log.configure(state="disabled")
+        self.after(0, _do)
+
+    def _atualizar_progresso(self, valor, label=""):
+        pass  # barra de progresso removida
+
+
+    def _adicionar_resultado(self, r):
+        def _do():
+            self.resultados.append(r)
+            self.tree.insert(
+                "", "end",
+                values=(r["palavra"], r["secao"], r["pagina"], r["orgao"], r["titulo"]),
+            )
+            n = len(self.resultados)
+            self.lbl_contagem.configure(
+                text=f"{n} resultado{'s' if n != 1 else ''}",
+                fg=CORES["success"],
+            )
+            self._log(f'  ✔ "{r["palavra"]}" — {r["orgao"]}', "success")
+        self.after(0, _do)
+
+    def _finalizar_busca(self, total):
+        def _do():
+            self.btn_buscar.configure(state="normal", text="▶  Iniciar Busca")
+            if total is not None:
+                self._log(
+                    f"\n{'─'*50}\n Busca concluída — {total} ocorrência(s) encontrada(s).",
+                    "success",
+                )
+                self.notebook.select(self.frame_resultados)
+            else:
+                self._log("Busca encerrada com erro.", "danger")
+        self.after(0, _do)
+
+    def _on_select(self, _event):
+        sel = self.tree.selection()
+        if not sel:
+            return
+        idx = self.tree.index(sel[0])
+        if idx >= len(self.resultados):
+            return
+        r = self.resultados[idx]
+
+        self.txt_trecho.configure(state="normal")
+        self.txt_trecho.delete("1.0", "end")
+
+        trecho  = r["trecho"]
+        pos     = r["pos_rel"]
+        tam     = r["palavra_len"]
+
+        self.txt_trecho.insert("end", trecho[:pos])
+        self.txt_trecho.insert("end", trecho[pos:pos + tam], "destaque")
+        self.txt_trecho.insert("end", trecho[pos + tam:])
+
+        if r["link"]:
+            self.txt_trecho.insert("end", "\n\n🔗 ")
+            self.txt_trecho.insert("end", r["link"], "link")
+
+        self.txt_trecho.configure(state="disabled")
+
+    def _abrir_link(self, event):
+        idx = self.txt_trecho.index(tk.CURRENT)
+        tags = self.txt_trecho.tag_names(idx)
+        if "link" in tags:
+            range_ = self.txt_trecho.tag_prevrange("link", idx + "+1c")
+            if range_:
+                url = self.txt_trecho.get(*range_)
+                webbrowser.open(url.strip())
+
+
+# ─── Entry-point ──────────────────────────────────────────────────────────────
+
+if __name__ == "__main__":
+    app = App()
+    app.mainloop()
