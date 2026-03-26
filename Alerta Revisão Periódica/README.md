@@ -29,7 +29,7 @@ Fluxo Power Automate que monitora diariamente uma planilha Excel e envia alertas
 [Para cada documento na tabela]
         │
         ▼
-[Prazo Remanescente ≤ 90, 60, 30 ou 7 dias?]
+[Prazo Remanescente ≤ 90 dias?]
        / \
      Sim   Não
       │     │
@@ -51,7 +51,7 @@ Fluxo Power Automate que monitora diariamente uma planilha Excel e envia alertas
    - Itera sobre todos os documentos retornados pela planilha.
 
 4. **Condição — Verificar prazo**
-   - Verifica se o campo `Prazo Remanescente (Dias)` é **menor ou igual a** um dos limiares: **90, 60, 30 ou 7 dias**.
+   - Verifica se o campo `Prazo Remanescente (Dias)` é **menor ou igual a** : **90 dias**.
    - Se **qualquer uma** das condições for verdadeira, o e-mail é enviado.
 
 5. **Enviar e-mail de alerta**
@@ -63,8 +63,6 @@ Fluxo Power Automate que monitora diariamente uma planilha Excel e envia alertas
 
 **Para:**
 - `bianca.x.brandao@gsk.com`
-- `br.gskbr@gsk.com`
-- `comex_tradecompliance_br@gsk.com`
 
 **Assunto:**
 ```
@@ -119,6 +117,6 @@ Dias para vencimento: {Prazo Remanescente (Dias)}
 
 ## Observações
 
-- O fluxo envia alerta a partir de **90 dias** de antecedência, com reenvio em cada execução diária enquanto o prazo permanecer dentro dos limiares (90, 60, 30 ou 7 dias). Considere adicionar lógica de deduplicação caso o volume de e-mails seja elevado.
+- O fluxo envia alerta a partir de **90 dias** de antecedência, com reenvio em cada execução diária enquanto o prazo permanecer dentro do limiar (90 dias). Considere adicionar lógica de deduplicação caso o volume de e-mails seja elevado.
 - O campo `Prazo Remanescente (Dias)` deve ser calculado na própria planilha (ex.: `=HOJE() - [Next Periodic Review Date]`), pois o fluxo apenas lê o valor, não o calcula.
 - O fuso horário utilizado é **E. South America Standard Time (GMT-3, Brasília)**.
