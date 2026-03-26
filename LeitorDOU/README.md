@@ -68,7 +68,7 @@ python LeitorDOU_GUI.py
 | E-mail | Seu e-mail cadastrado no INLABS |
 | Senha | Sua senha do INLABS |
 | Data Inicial / Final | Intervalo de datas no formato `DD/MM/AAAA` |
-| Seções | Seções do DOU a consultar (ex: `DO1 DO1E DO2 DO3`) |
+| Seções | Seções do DOU a consultar (ex: `DO1 DO1E DO2`) |
 | Palavras-chave | Uma palavra por linha |
 
 Clique em **▶ Iniciar Busca** para começar.
