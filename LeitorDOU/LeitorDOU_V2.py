@@ -38,7 +38,15 @@ def limpar_html(texto):
     return texto.strip()
 
 
-def fazer_download(session, data_completa, tipo_dou, palavras,
+def _gerar_datas(data_ini, data_fim):
+    """Gera todas as datas (inclusive) entre data_ini e data_fim."""
+    from datetime import timedelta
+    delta = (data_fim - data_ini).days
+    for d in range(delta + 1):
+        yield data_ini + timedelta(days=d)
+
+
+def fazer_download(session, data_ini, data_fim, tipo_dou, palavras,
                    callback_resultado, callback_log,
                    callback_progresso, callback_fim):
 
@@ -50,46 +58,49 @@ def fazer_download(session, data_completa, tipo_dou, palavras,
 
     secoes    = tipo_dou.split()
     total_enc = 0
-    n_secoes  = len(secoes)
+    datas     = list(_gerar_datas(data_ini, data_fim))
+    total     = len(datas) * len(secoes)
+    passo     = 0
 
-    for i, secao in enumerate(secoes):
-        callback_progresso(i / n_secoes, f"Analisando {secao}…")
-        callback_log(f"▶  Seção {secao}", "accent")
+    for data_obj in datas:
+        data_completa = data_obj.strftime("%Y-%m-%d")
+        callback_log(f"━━  {data_obj.strftime('%d/%m/%Y')}  ━━", "warning")
 
-        url = (URL_DOWNLOAD + data_completa
-               + "&dl=" + data_completa + "-" + secao + ".zip")
-        cab = {"Cookie": f"inlabs_session_cookie={cookie}",
-               "origem": "736372697074"}
+        for secao in secoes:
+            passo += 1
+            callback_progresso(passo / total, f"{data_completa} — {secao}…")
+            callback_log(f"▶  Seção {secao}", "accent")
 
-        try:
-            resp = session.get(url, headers=cab, timeout=15)
-        except requests.exceptions.RequestException:
-            callback_log(f"  Erro de rede em {secao}.", "danger")
-            continue
+            url = (URL_DOWNLOAD + data_completa
+                   + "&dl=" + data_completa + "-" + secao + ".zip")
+            cab = {"Cookie": f"inlabs_session_cookie={cookie}",
+                   "origem": "736372697074"}
 
-        if resp.status_code != 200 or not resp.content:
-            callback_log(f"  Sem publicação para {secao}.", "muted")
-            continue
+            try:
+                resp = session.get(url, headers=cab, timeout=15)
+            except requests.exceptions.RequestException:
+                callback_log(f"  Erro de rede em {secao}.", "danger")
+                continue
 
-        try:
-            with zipfile.ZipFile(io.BytesIO(resp.content)) as z:
-                xmls = [n for n in z.namelist() if n.endswith(".xml")]
-                for j, nome in enumerate(xmls):
-                    callback_progresso(
-                        (i + (j + 1) / max(len(xmls), 1)) / n_secoes,
-                        f"{secao} — {nome}"
-                    )
-                    try:
-                        xml_data = z.read(nome).decode("utf-8")
-                        enc = _analisar_xml(
-                            xml_data, palavras,
-                            callback_resultado, callback_log
-                        )
-                        total_enc += enc
-                    except Exception as e:
-                        callback_log(f"  Erro XML {nome}: {e}", "danger")
-        except zipfile.BadZipFile:
-            callback_log(f"  ZIP inválido em {secao}.", "danger")
+            if resp.status_code != 200 or not resp.content:
+                callback_log(f"  Sem publicação para {secao}.", "muted")
+                continue
+
+            try:
+                with zipfile.ZipFile(io.BytesIO(resp.content)) as z:
+                    xmls = [n for n in z.namelist() if n.endswith(".xml")]
+                    for nome in xmls:
+                        try:
+                            xml_data = z.read(nome).decode("utf-8")
+                            enc = _analisar_xml(
+                                xml_data, palavras,
+                                callback_resultado, callback_log
+                            )
+                            total_enc += enc
+                        except Exception as e:
+                            callback_log(f"  Erro XML {nome}: {e}", "danger")
+            except zipfile.BadZipFile:
+                callback_log(f"  ZIP inválido em {secao}.", "danger")
 
     callback_progresso(1.0, "Concluído.")
     callback_fim(total_enc)
@@ -103,12 +114,25 @@ def _analisar_xml(xml_data, palavras, callback_resultado, callback_log):
         return 0
 
     for article in root.findall(".//article"):
-        secao  = article.attrib.get("pubName",     "—")
-        pagina = article.attrib.get("numberPage",  "—")
-        orgao  = article.attrib.get("artCategory", "—")
-        link   = article.attrib.get("pdfPage",     "")
-        titulo = article.findtext(".//Identifica") or "—"
-        texto  = article.findtext(".//Texto")
+        secao     = article.attrib.get("pubName",     "—")
+        pagina    = article.attrib.get("numberPage",  "—")
+        orgao_raw = article.attrib.get("artCategory", "—")
+        # Exibe apenas o órgão principal (primeiro segmento antes de "/" ou "-")
+        orgao = re.split(r'[/\-]', orgao_raw)[0].strip() if orgao_raw != "—" else "—"
+        link      = article.attrib.get("pdfPage",     "")
+        titulo    = article.findtext(".//Identifica") or "—"
+
+        # Data de publicação — tenta pubDate no article, senão no pai
+        pub_date_raw = article.attrib.get("pubDate", "")
+        if not pub_date_raw:
+            parent = root.find(".//body")
+            pub_date_raw = parent.attrib.get("pubDate", "") if parent is not None else ""
+        try:
+            pub_date = datetime.strptime(pub_date_raw, "%Y-%m-%d").strftime("%d/%m/%Y")
+        except ValueError:
+            pub_date = pub_date_raw or "—"
+
+        texto = article.findtext(".//Texto")
 
         if not texto:
             continue
@@ -131,11 +155,13 @@ def _analisar_xml(xml_data, palavras, callback_resultado, callback_log):
                 "secao":       secao,
                 "pagina":      pagina,
                 "orgao":       orgao,
+                "orgao_raw":   orgao_raw,
                 "titulo":      titulo,
                 "link":        link,
                 "trecho":      trecho,
                 "pos_rel":     pos_rel,
                 "palavra_len": len(palavra),
+                "pub_date":    pub_date,
             })
 
     return encontrados
@@ -148,7 +174,7 @@ class App(tk.Tk):
         super().__init__()
 
         self.title("Leitor do DOU — INLABS")
-        self.geometry("1180x720")
+        self.geometry("1280x720")
         self.minsize(900, 600)
         self.configure(bg=CORES["bg"])
 
@@ -188,7 +214,7 @@ class App(tk.Tk):
         tk.Frame(self.sidebar, bg=CORES["accent"], height=3).pack(fill="x")
 
         tk.Label(
-            self.sidebar, text="⚡ DOU Reader",
+            self.sidebar, text="Leitor Diário Oficial",
             font=self.font_title, fg=CORES["text"], bg=CORES["sidebar"],
         ).pack(anchor="w", padx=20, pady=(18, 2))
 
@@ -196,7 +222,7 @@ class App(tk.Tk):
         sub_row.pack(anchor="w", padx=20, pady=(0, 16), fill="x")
 
         tk.Label(
-            sub_row, text="Diário Oficial da União — INLABS",
+            sub_row, text="INLABS",
             font=self.font_small, fg=CORES["text_muted"], bg=CORES["sidebar"],
         ).pack(side="left")
 
@@ -222,10 +248,42 @@ class App(tk.Tk):
 
         # Parâmetros
         self._section_label(self.sidebar, "PARÂMETROS")
-        self._field_label(self.sidebar, "Data (DD/MM/AAAA)")
-        self.entry_data = self._entry(self.sidebar)
-        self.entry_data.insert(0, date.today().strftime("%d/%m/%Y"))
-        self.entry_data.pack(fill="x", **pad, pady=(2, 10))
+
+        # Linha De / Até lado a lado
+        row_datas = tk.Frame(self.sidebar, bg=CORES["sidebar"])
+        row_datas.pack(fill="x", padx=20, pady=(0, 10))
+
+        col_de = tk.Frame(row_datas, bg=CORES["sidebar"])
+        col_de.pack(side="left", fill="x", expand=True, padx=(0, 6))
+        tk.Label(col_de, text="De", font=self.font_small,
+                 fg=CORES["text_muted"], bg=CORES["sidebar"]).pack(anchor="w")
+        self.entry_data_ini = tk.Entry(
+            col_de, font=self.font_label,
+            bg=CORES["card"], fg=CORES["text"],
+            insertbackground=CORES["accent"],
+            relief="flat", bd=0,
+            highlightthickness=1,
+            highlightbackground=CORES["border"],
+            highlightcolor=CORES["accent"],
+        )
+        self.entry_data_ini.insert(0, date.today().strftime("%d/%m/%Y"))
+        self.entry_data_ini.pack(fill="x", pady=(2, 0))
+
+        col_ate = tk.Frame(row_datas, bg=CORES["sidebar"])
+        col_ate.pack(side="left", fill="x", expand=True)
+        tk.Label(col_ate, text="Até", font=self.font_small,
+                 fg=CORES["text_muted"], bg=CORES["sidebar"]).pack(anchor="w")
+        self.entry_data_fim = tk.Entry(
+            col_ate, font=self.font_label,
+            bg=CORES["card"], fg=CORES["text"],
+            insertbackground=CORES["accent"],
+            relief="flat", bd=0,
+            highlightthickness=1,
+            highlightbackground=CORES["border"],
+            highlightcolor=CORES["accent"],
+        )
+        self.entry_data_fim.insert(0, date.today().strftime("%d/%m/%Y"))
+        self.entry_data_fim.pack(fill="x", pady=(2, 0))
 
         self._field_label(self.sidebar, "Seções do DOU")
         self.entry_secoes = self._entry(self.sidebar)
@@ -318,7 +376,8 @@ class App(tk.Tk):
         self._build_aba_log()
 
     def _build_aba_resultados(self):
-        cols = ("Palavra", "Secao", "Pagina", "Orgao", "Titulo")
+        # ── Coluna "Data" adicionada ──────────────────────────────────────
+        cols = ("Data", "Palavra", "Secao", "Pagina", "Orgao", "Titulo")
 
         frame = tk.Frame(self.frame_resultados, bg=CORES["bg"])
         frame.pack(fill="both", expand=True)
@@ -345,8 +404,8 @@ class App(tk.Tk):
             frame, columns=cols, show="headings", style="Dark.Treeview",
         )
 
-        labels  = ("Palavra", "Seção", "Página", "Órgão", "Título")
-        widths  = [90, 60, 60, 200, 320]
+        labels = ("Data",   "Palavra", "Seção", "Página", "Órgão",  "Título")
+        widths = (90,       90,        60,      60,       180,      300)
         for col, lbl, w in zip(cols, labels, widths):
             self.tree.heading(col, text=lbl)
             self.tree.column(col, width=w, anchor="w")
@@ -444,7 +503,8 @@ class App(tk.Tk):
     def _iniciar_busca(self):
         email        = self.entry_email.get().strip()
         senha        = self.entry_senha.get().strip()
-        data_input   = self.entry_data.get().strip()
+        data_ini_str = self.entry_data_ini.get().strip()
+        data_fim_str = self.entry_data_fim.get().strip()
         secoes       = self.entry_secoes.get().strip()
         palavras_raw = self.text_palavras.get("1.0", "end").strip()
         palavras     = [p.strip() for p in palavras_raw.splitlines() if p.strip()]
@@ -452,14 +512,27 @@ class App(tk.Tk):
         if not email or not senha:
             messagebox.showwarning("Atenção", "Preencha e-mail e senha.")
             return
-        if not re.match(r"\d{2}/\d{2}/\d{4}", data_input):
-            messagebox.showwarning("Atenção", "Data inválida. Use DD/MM/AAAA.")
-            return
+
+        fmt = "%d/%m/%Y"
         try:
-            data_iso = datetime.strptime(data_input, "%d/%m/%Y").strftime("%Y-%m-%d")
+            data_ini = datetime.strptime(data_ini_str, fmt).date()
+            data_fim = datetime.strptime(data_fim_str, fmt).date()
         except ValueError:
-            messagebox.showwarning("Atenção", "Data inválida. Use DD/MM/AAAA.")
+            messagebox.showwarning("Atenção", "Datas inválidas. Use DD/MM/AAAA.")
             return
+
+        if data_ini > data_fim:
+            messagebox.showwarning("Atenção", "A data inicial não pode ser maior que a final.")
+            return
+
+        n_dias = (data_fim - data_ini).days + 1
+        if n_dias > 31:
+            if not messagebox.askyesno(
+                "Intervalo longo",
+                f"O intervalo cobre {n_dias} dias. Isso pode demorar bastante.\nContinuar?"
+            ):
+                return
+
         if not palavras:
             messagebox.showwarning("Atenção", "Informe ao menos uma palavra-chave.")
             return
@@ -493,7 +566,8 @@ class App(tk.Tk):
 
                 fazer_download(
                     session=self.session,
-                    data_completa=data_iso,
+                    data_ini=data_ini,
+                    data_fim=data_fim,
                     tipo_dou=secoes,
                     palavras=palavras,
                     callback_resultado=self._adicionar_resultado,
@@ -534,13 +608,19 @@ class App(tk.Tk):
     def _atualizar_progresso(self, valor, label=""):
         pass  # barra de progresso removida
 
-
     def _adicionar_resultado(self, r):
         def _do():
             self.resultados.append(r)
             self.tree.insert(
                 "", "end",
-                values=(r["palavra"], r["secao"], r["pagina"], r["orgao"], r["titulo"]),
+                values=(
+                    r["pub_date"],
+                    r["palavra"],
+                    r["secao"],
+                    r["pagina"],
+                    r["orgao"],
+                    r["titulo"],
+                ),
             )
             n = len(self.resultados)
             self.lbl_contagem.configure(
