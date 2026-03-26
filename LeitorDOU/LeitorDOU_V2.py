@@ -323,18 +323,7 @@ class App(tk.Tk):
             relief="flat", cursor="hand2",
             command=self._iniciar_busca, pady=10,
         )
-        self.btn_buscar.pack(fill="x", padx=20, pady=(0, 8))
-
-        self.btn_limpar = tk.Button(
-            self.sidebar, text="Limpar Resultados",
-            font=self.font_label,
-            fg=CORES["text_muted"], bg=CORES["sidebar"],
-            activebackground=CORES["card"],
-            activeforeground=CORES["text"],
-            relief="flat", cursor="hand2",
-            command=self._limpar,
-        )
-        self.btn_limpar.pack(fill="x", padx=20, pady=(0, 16))
+        self.btn_buscar.pack(fill="x", padx=20, pady=(0, 16))
 
     # ── Conteúdo (abas) ──────────────────────────────────────────────────────
 
@@ -410,13 +399,13 @@ class App(tk.Tk):
             self.tree.heading(col, text=lbl)
             self.tree.column(col, width=w, anchor="w")
 
-        vsb = ttk.Scrollbar(frame, orient="vertical",   command=self.tree.yview)
-        hsb = ttk.Scrollbar(frame, orient="horizontal", command=self.tree.xview)
-        self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
+        vsb = ttk.Scrollbar(frame, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=vsb.set)
 
-        vsb.pack(side="right",  fill="y")
-        hsb.pack(side="bottom", fill="x")
+        vsb.pack(side="right", fill="y")
         self.tree.pack(fill="both", expand=True)
+        self.tree.tag_configure("par",   background="#1C2333")
+        self.tree.tag_configure("impar", background="#19202E")
         self.tree.bind("<<TreeviewSelect>>", self._on_select)
 
         # Painel de detalhe
@@ -537,6 +526,7 @@ class App(tk.Tk):
             messagebox.showwarning("Atenção", "Informe ao menos uma palavra-chave.")
             return
 
+        self._limpar()
         self.btn_buscar.configure(state="disabled", text="Buscando...")
         self._log("Iniciando sessão…", "muted")
         self.notebook.select(self.frame_log)
@@ -611,6 +601,8 @@ class App(tk.Tk):
     def _adicionar_resultado(self, r):
         def _do():
             self.resultados.append(r)
+            n = len(self.resultados)
+            tag = "par" if n % 2 == 0 else "impar"
             self.tree.insert(
                 "", "end",
                 values=(
@@ -621,8 +613,8 @@ class App(tk.Tk):
                     r["orgao"],
                     r["titulo"],
                 ),
+                tags=(tag,),
             )
-            n = len(self.resultados)
             self.lbl_contagem.configure(
                 text=f"{n} resultado{'s' if n != 1 else ''}",
                 fg=CORES["success"],
