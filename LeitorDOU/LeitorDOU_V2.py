@@ -410,7 +410,7 @@ class App(tk.Tk):
 
         # Painel de detalhe
         self.frame_detalhe = tk.Frame(
-            self.frame_resultados, bg=CORES["sidebar"], height=160
+            self.frame_resultados, bg=CORES["sidebar"], height=260
         )
         self.frame_detalhe.pack(fill="x")
         self.frame_detalhe.pack_propagate(False)
