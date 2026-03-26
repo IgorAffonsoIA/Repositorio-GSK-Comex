@@ -192,6 +192,8 @@ class App(tk.Tk):
         self.font_mono    = tkFont.Font(family="Consolas",  size=9)
         self.font_small   = tkFont.Font(family="Segoe UI", size=8)
         self.font_section = tkFont.Font(family="Segoe UI", size=8, weight="bold")
+        self.font_meta_lbl= tkFont.Font(family="Segoe UI", size=7, weight="bold")
+        self.font_meta_val= tkFont.Font(family="Segoe UI", size=9)
 
     # ── Layout principal ─────────────────────────────────────────────────────
 
@@ -365,7 +367,6 @@ class App(tk.Tk):
         self._build_aba_log()
 
     def _build_aba_resultados(self):
-        # ── Coluna "Data" adicionada ──────────────────────────────────────
         cols = ("Data", "Palavra", "Secao", "Pagina", "Orgao", "Titulo")
 
         frame = tk.Frame(self.frame_resultados, bg=CORES["bg"])
@@ -408,22 +409,58 @@ class App(tk.Tk):
         self.tree.tag_configure("impar", background="#19202E")
         self.tree.bind("<<TreeviewSelect>>", self._on_select)
 
-        # Painel de detalhe
+        # ── Painel de detalhe ────────────────────────────────────────────────
         self.frame_detalhe = tk.Frame(
-            self.frame_resultados, bg=CORES["sidebar"], height=260
+            self.frame_resultados, bg=CORES["sidebar"], height=350
         )
         self.frame_detalhe.pack(fill="x")
         self.frame_detalhe.pack_propagate(False)
 
+        # Borda superior de destaque
+        tk.Frame(self.frame_detalhe, bg=CORES["border"], height=1).pack(fill="x")
+
+        # Cabeçalho
+        tk.Label(
+            self.frame_detalhe, text="DETALHES DA OCORRÊNCIA",
+            font=self.font_section, fg=CORES["accent"], bg=CORES["sidebar"],
+        ).pack(anchor="w", padx=16, pady=(8, 6))
+
+        # ── Linha 1 de metadados: Data | Palavra | Seção | Página ────────────
+        row1 = tk.Frame(self.frame_detalhe, bg=CORES["sidebar"])
+        row1.pack(fill="x", padx=16, pady=(0, 4))
+
+        self._lbl_meta_data    = self._meta_field(row1, "DATA",    "—")
+        self._lbl_meta_palavra = self._meta_field(row1, "PALAVRA", "—")
+        self._lbl_meta_secao   = self._meta_field(row1, "SEÇÃO",   "—")
+        self._lbl_meta_pagina  = self._meta_field(row1, "PÁGINA",  "—")
+
+        # ── Linha 2 de metadados: Órgão ──────────────────────────────────────
+        row2 = tk.Frame(self.frame_detalhe, bg=CORES["sidebar"])
+        row2.pack(fill="x", padx=16, pady=(0, 4))
+
+        self._lbl_meta_orgao = self._meta_field(row2, "ÓRGÃO", "—", expand=True)
+
+        # ── Linha 3 de metadados: Título ─────────────────────────────────────
+        row3 = tk.Frame(self.frame_detalhe, bg=CORES["sidebar"])
+        row3.pack(fill="x", padx=16, pady=(0, 6))
+
+        self._lbl_meta_titulo = self._meta_field(row3, "TÍTULO", "—", expand=True)
+
+        # Separador
+        tk.Frame(self.frame_detalhe, bg=CORES["border"], height=1).pack(
+            fill="x", padx=16, pady=(0, 6)
+        )
+
+        # Label TRECHO
         tk.Label(
             self.frame_detalhe, text="TRECHO",
             font=self.font_section, fg=CORES["text_muted"], bg=CORES["sidebar"],
-        ).pack(anchor="w", padx=16, pady=(10, 2))
+        ).pack(anchor="w", padx=16, pady=(0, 2))
 
         self.txt_trecho = tk.Text(
             self.frame_detalhe,
             font=self.font_mono, bg=CORES["sidebar"], fg=CORES["text"],
-            relief="flat", bd=0, wrap="word", height=5, state="disabled",
+            relief="flat", bd=0, wrap="word", height=4, state="disabled",
         )
         self.txt_trecho.pack(fill="x", padx=16, pady=(0, 10))
         self.txt_trecho.tag_configure(
@@ -439,6 +476,32 @@ class App(tk.Tk):
         self.txt_trecho.tag_bind("link", "<Leave>",
             lambda e: self.txt_trecho.configure(cursor=""))
         self.txt_trecho.tag_bind("link", "<Button-1>", self._abrir_link)
+
+    # ── Helper para campo de metadado ────────────────────────────────────────
+
+    def _meta_field(self, parent, label, valor_inicial, expand=False):
+        """Cria um bloco label+valor inline. Retorna o Label de valor."""
+        bloco = tk.Frame(parent, bg=CORES["card"],
+                         highlightthickness=1,
+                         highlightbackground=CORES["border"])
+        bloco.pack(side="left", padx=(0, 6), ipadx=8, ipady=4,
+                   fill="x" if expand else "none",
+                   expand=expand)
+
+        tk.Label(
+            bloco, text=label,
+            font=self.font_meta_lbl,
+            fg=CORES["text_muted"], bg=CORES["card"],
+        ).pack(anchor="w", padx=6, pady=(3, 0))
+
+        lbl_val = tk.Label(
+            bloco, text=valor_inicial,
+            font=self.font_meta_val,
+            fg=CORES["text"], bg=CORES["card"],
+            anchor="w",
+        )
+        lbl_val.pack(anchor="w", padx=6, pady=(0, 3))
+        return lbl_val
 
     def _build_aba_log(self):
         self.txt_log = scrolledtext.ScrolledText(
@@ -580,10 +643,20 @@ class App(tk.Tk):
         self.txt_log.configure(state="normal")
         self.txt_log.delete("1.0", "end")
         self.txt_log.configure(state="disabled")
+        self._limpar_detalhe()
+        self.lbl_contagem.configure(text="0 resultados", fg=CORES["text_muted"])
+
+    def _limpar_detalhe(self):
+        """Reseta todos os campos do painel de detalhes."""
+        for lbl in (
+            self._lbl_meta_data, self._lbl_meta_palavra,
+            self._lbl_meta_secao, self._lbl_meta_pagina,
+            self._lbl_meta_orgao, self._lbl_meta_titulo,
+        ):
+            lbl.configure(text="—")
         self.txt_trecho.configure(state="normal")
         self.txt_trecho.delete("1.0", "end")
         self.txt_trecho.configure(state="disabled")
-        self.lbl_contagem.configure(text="0 resultados", fg=CORES["text_muted"])
 
     # ── Callbacks (thread-safe via after) ────────────────────────────────────
 
@@ -644,6 +717,15 @@ class App(tk.Tk):
             return
         r = self.resultados[idx]
 
+        # ── Atualiza metadados ───────────────────────────────────────────────
+        self._lbl_meta_data.configure(text=r["pub_date"])
+        self._lbl_meta_palavra.configure(text=r["palavra"])
+        self._lbl_meta_secao.configure(text=r["secao"])
+        self._lbl_meta_pagina.configure(text=r["pagina"])
+        self._lbl_meta_orgao.configure(text=r["orgao_raw"])
+        self._lbl_meta_titulo.configure(text=r["titulo"])
+
+        # ── Atualiza trecho ──────────────────────────────────────────────────
         self.txt_trecho.configure(state="normal")
         self.txt_trecho.delete("1.0", "end")
 
