@@ -100,7 +100,9 @@ As palavras-chave padrão (`ANVISA`, `GLAXOSMITHKLINE`) podem ser editadas na va
 | `DO1` | Diário Oficial — Seção 1 |
 | `DO1E` | Diário Oficial — Seção 1 Extra |
 | `DO2` | Diário Oficial — Seção 2 |
+| `DO2E` | Diário Oficial — Seção 2 Extra |
 | `DO3` | Diário Oficial — Seção 3 |
+| `DO3E` | Diário Oficial — Seção 3 Extra |
 
 ---
 
