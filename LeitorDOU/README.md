@@ -9,7 +9,7 @@ Ferramenta para busca de palavras-chave nas publicações do Diário Oficial da 
 | Arquivo | Versão |
 |---|---|
 | `LeitorDOU.py` | Terminal (CLI) |
-| `LeitorDOU_V2.py` | Interface gráfica (GUI) |
+| `LeitorDOU_GUI.py` | Interface gráfica (GUI) |
 
 ---
 
@@ -53,12 +53,12 @@ Ao final, o programa exibe o **total de ocorrências** e a contagem por palavra-
 
 ---
 
-### Versão Interface Gráfica (`LeitorDOU_V2.py`)
+### Versão Interface Gráfica (`LeitorDOU_GUI.py`)
 
 Execute o script para abrir a janela da aplicação:
 
 ```bash
-python LeitorDOU_V2.py
+python LeitorDOU_GUI.py
 ```
 
 **Preenchendo o formulário (painel lateral):**
