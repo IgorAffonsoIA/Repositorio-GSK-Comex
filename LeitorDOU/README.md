@@ -1,10 +1,10 @@
-# 📰 Leitor do Diário Oficial da União (DOU) — INLABS
+#  Leitor do Diário Oficial da União (DOU) — INLABS
 
 Ferramenta para busca de palavras-chave nas publicações do Diário Oficial da União, utilizando a API do [INLABS](https://inlabs.in.gov.br/). Disponível em duas versões: terminal e interface gráfica.
 
 ---
 
-## 📁 Arquivos
+##  Arquivos
 
 | Arquivo | Versão |
 |---|---|
@@ -13,7 +13,7 @@ Ferramenta para busca de palavras-chave nas publicações do Diário Oficial da 
 
 ---
 
-## ✅ Pré-requisitos
+##  Pré-requisitos
 
 - Python 3.8 ou superior
 - Conta ativa no [INLABS](https://inlabs.in.gov.br/)
@@ -82,7 +82,7 @@ Os links para o PDF da publicação são clicáveis diretamente no painel de det
 
 ---
 
-## ⚙️ Configurações padrão
+##  Configurações padrão
 
 Ambas as versões buscam, por padrão, nas seções **DO1** e **DO1E**. Para alterar:
 
@@ -93,7 +93,7 @@ As palavras-chave padrão (`ANVISA`, `GLAXOSMITHKLINE`) podem ser editadas na va
 
 ---
 
-## 🗂️ Seções do DOU disponíveis
+##  Seções do DOU disponíveis
 
 | Código | Descrição |
 |---|---|
@@ -104,7 +104,7 @@ As palavras-chave padrão (`ANVISA`, `GLAXOSMITHKLINE`) podem ser editadas na va
 
 ---
 
-## 📋 Exemplo de saída (Terminal)
+##  Exemplo de saída (Terminal)
 
 ```
 Palavra encontrada: ANVISA
@@ -119,7 +119,7 @@ Trecho: ...conforme regulamentação da ANVISA referente ao processo...
 
 ---
 
-## ⚠️ Observações
+##  Observações
 
 - A ferramenta requer conexão com a internet e credenciais válidas no INLABS.
 - Intervalos superiores a 31 dias na versão GUI exibem um aviso de confirmação, pois a busca pode demorar.
