@@ -166,6 +166,8 @@ def download(data_completa):
 
         print("\nAnalisando seção:", dou_secao)
 
+        ocorrencias_secao = 0  # contador da seção
+
         url_arquivo = (
             url_download
             + data_completa
@@ -200,7 +202,13 @@ def download(data_completa):
 
                             try:
                                 xml_data = z.read(nome_arquivo).decode("utf-8")
+
+                                antes = total_encontrados
                                 analisar_xml(xml_data)
+                                depois = total_encontrados
+
+                                ocorrencias_secao += (depois - antes)
+
                             except Exception:
                                 print(f"Erro ao processar XML: {nome_arquivo}")
                                 continue
@@ -210,6 +218,10 @@ def download(data_completa):
 
         else:
             print(f"Sem publicação para {data_completa} na seção {dou_secao}.")
+            continue
+
+        if ocorrencias_secao == 0:
+            print(f"Nenhuma ocorrência encontrada na seção {dou_secao}.")
 
 
 def login():
@@ -268,6 +280,12 @@ def login():
         except requests.exceptions.RequestException:
             print("\nErro de conexão. Tentando novamente...\n")
 
-login()
+while True:
 
-input("\nPressione <ENTER> para fechar o programa")
+    login()
+
+    opcao = input("\nDeseja realizar uma nova consulta? (s/n): ").lower()
+
+    if opcao != "s":
+        print("\nEncerrando programa...")
+        break
