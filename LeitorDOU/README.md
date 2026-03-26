@@ -126,4 +126,4 @@ Trecho: ...conforme regulamentação da ANVISA referente ao processo...
 - A ferramenta requer conexão com a internet e credenciais válidas no INLABS.
 - Intervalos superiores a 31 dias na versão GUI exibem um aviso de confirmação, pois a busca pode demorar.
 - Finais de semana e feriados geralmente não possuem publicações; nesses casos, o programa informa a ausência e segue para a próxima data.
-- As senhas nunca são armazenadas em disco — são usadas apenas durante a sessão ativa.
+- As senhas nunca são armazenadas em disco, são usadas apenas durante a sessão ativa.
