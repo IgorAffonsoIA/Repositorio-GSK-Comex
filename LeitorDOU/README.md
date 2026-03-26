@@ -1,135 +1,127 @@
-#  Buscador de Palavras no Diário Oficial da União (DOU)
+# 📰 Leitor do Diário Oficial da União (DOU) — INLABS
 
-Este projeto é um script em Python que acessa o **Diário Oficial da União (DOU)** via plataforma INLABS, permitindo buscar palavras-chave dentro das publicações e exibir informações relevantes.
-
----
-
-##  Funcionalidades
-
--  Login seguro via INLABS  
--  Busca por múltiplas palavras-chave  
--  Adição dinâmica de palavras pelo usuário  
--  Busca por intervalo de datas  
--  Ignora finais de semana e dias sem publicação  
--  Contagem de ocorrências (total e por palavra)  
--  Tratamento de erros (conexão, XML, arquivos ZIP)  
--  Destaque das palavras encontradas no texto  
+Ferramenta para busca de palavras-chave nas publicações do Diário Oficial da União, utilizando a API do [INLABS](https://inlabs.in.gov.br/). Disponível em duas versões: terminal e interface gráfica.
 
 ---
 
-##  Tecnologias utilizadas
+## 📁 Arquivos
 
-- Python 3.10+  
-- requests  
-- xml.etree.ElementTree  
-- zipfile  
-- re  
-- datetime  
-- getpass  
+| Arquivo | Versão |
+|---|---|
+| `LeitorDOU.py` | Terminal (CLI) |
+| `LeitorDOU_V2.py` | Interface gráfica (GUI) |
 
 ---
 
-##  Pré-requisitos
+## ✅ Pré-requisitos
 
-- Python 3.10+
-- requests
-
-  ```bash
-  pip install requests
-  ```
-  
----
-
-##  Instalação
-
-###  Clone o repositório:
+- Python 3.8 ou superior
+- Conta ativa no [INLABS](https://inlabs.in.gov.br/)
+- Bibliotecas Python:
 
 ```bash
-git clone https://github.com/IgorAffonsoIA/Repositorio-GSK-Comex.git
-cd Repositorio-GSK-Comex
+pip install requests
 ```
 
-OU
-
-### Baixar o executável `LeitorDOU.exe`
+> A versão GUI utiliza `tkinter`, que já vem incluso na instalação padrão do Python no Windows. Em sistemas Linux, pode ser necessário instalar separadamente:
+> ```bash
+> sudo apt install python3-tk
+> ```
 
 ---
 
-##  Como usar
+## 🚀 Como usar
 
-Após clonar o repositório e executar o script OU após baixar o excutável e executar:
+### Versão Terminal (`LeitorDOU.py`)
 
-###  Passo a passo
-
-1) Digite seu email e senha do INLABS
-2) Adicione palavras extras a serem procuradas no DOU (ou digite *`n`* para não adicionar nenhuma palavra)
-3) Informe o intervalo de datas no formato DD/MM/AAAA)
-4) O sistema fará a busca automaticamente
-
-
-Exemplo de uso:
+Execute o script diretamente no terminal:
 
 ```bash
-Digite seu email do INLABS: usuario@email.com
-Digite sua senha: ********
-
-Adicione palavras extras para busca.
-Digite 'n' para finalizar.
-
-Palavra: decreto
-Palavra: resolução
-Palavra: n
-
-Digite a data INICIAL (DD/MM/AAAA): 01/03/2026
-Digite a data FINAL (DD/MM/AAAA): 05/03/2026
+python LeitorDOU.py
 ```
 
-Exemplo de saída: 
+O programa irá solicitar, em sequência:
+
+1. **E-mail** cadastrado no INLABS
+2. **Senha** (digitação oculta)
+3. **Palavras-chave adicionais** para busca (além das padrão `ANVISA` e `GLAXOSMITHKLINE`) — digite `n` para pular
+4. **Data inicial** e **data final** do intervalo a ser consultado (formato `DD/MM/AAAA`)
+
+Os resultados serão exibidos diretamente no terminal com destaque colorido para as palavras encontradas e um trecho do contexto ao redor de cada ocorrência.
+
+Ao final, o programa exibe o **total de ocorrências** e a contagem por palavra-chave, e pergunta se deseja realizar uma nova consulta.
+
+---
+
+### Versão Interface Gráfica (`LeitorDOU_V2.py`)
+
+Execute o script para abrir a janela da aplicação:
 
 ```bash
-========== RESULTADO DA BUSCA ==========
+python LeitorDOU_V2.py
+```
 
-Total de ocorrências: 5
+**Preenchendo o formulário (painel lateral):**
 
-Ocorrências por palavra:
+| Campo | Descrição |
+|---|---|
+| E-mail | Seu e-mail cadastrado no INLABS |
+| Senha | Sua senha do INLABS |
+| Data Inicial / Final | Intervalo de datas no formato `DD/MM/AAAA` |
+| Seções | Seções do DOU a consultar (ex: `DO1 DO1E DO2 DO3`) |
+| Palavras-chave | Uma palavra por linha |
 
-ANVISA: 2
-GLAXOSMITHKLINE: 1
-decreto: 1
-resolução: 1
+Clique em **▶ Iniciar Busca** para começar.
+
+**Abas de resultado:**
+
+- **Resultados** — tabela com todas as ocorrências encontradas (data, palavra, seção, página, órgão e título). Clique em uma linha para ver os detalhes completos no painel inferior.
+- **Log** — acompanhe o progresso da busca em tempo real.
+
+Os links para o PDF da publicação são clicáveis diretamente no painel de detalhes.
+
+---
+
+## ⚙️ Configurações padrão
+
+Ambas as versões buscam, por padrão, nas seções **DO1** e **DO1E**. Para alterar:
+
+- **Terminal:** edite a variável `tipo_dou` no início do arquivo `LeitorDOU.py`.
+- **GUI:** altere o campo **Seções** diretamente na interface antes de iniciar a busca.
+
+As palavras-chave padrão (`ANVISA`, `GLAXOSMITHKLINE`) podem ser editadas na variável `palavras` em `LeitorDOU.py`. Na versão GUI, basta digitar as palavras desejadas na caixa correspondente.
+
+---
+
+## 🗂️ Seções do DOU disponíveis
+
+| Código | Descrição |
+|---|---|
+| `DO1` | Diário Oficial — Seção 1 |
+| `DO1E` | Diário Oficial — Seção 1 Extra |
+| `DO2` | Diário Oficial — Seção 2 |
+| `DO3` | Diário Oficial — Seção 3 |
+
+---
+
+## 📋 Exemplo de saída (Terminal)
+
+```
+Palavra encontrada: ANVISA
+Seção: DO1
+Página: 42
+Órgão: MINISTÉRIO DA SAÚDE
+Título: RESOLUÇÃO - RDC Nº 123
+Link: https://...
+Trecho: ...conforme regulamentação da ANVISA referente ao processo...
+--------------------------------------------------------------------------------
 ```
 
 ---
 
-##  Configurações
+## ⚠️ Observações
 
-###  Seções do DOU
-
-```py
-tipo_dou = "DO1 DO1E"
-```
-
-####  Possíveis valores:
-
-- DO1 = Seção 1
-- DO2 = Seção 2
-- DO3 = Seção 3
-- DO1E, DO2E e DO3E = Edições extras das respectivas seções
-
----
-
-##  Observações
-
-- É necessário acesso ao INLABS (criação de conta no <https://inlabs.in.gov.br/acessar.php>
-- O login é feito via seção automática (cookie)
-- Alguns dias podem não ter publicação (fins de semana ou feriados)
-- O processamento é temporário (em memória)
-- Não é realizado o armazenamento dos aqruivos em disco
-
----
-
-## Segurança
-
-- A senha não aparece no terminal
-- Nenhuma credencial é salva
-- Sessão autenticada temporária
+- A ferramenta requer conexão com a internet e credenciais válidas no INLABS.
+- Intervalos superiores a 31 dias na versão GUI exibem um aviso de confirmação, pois a busca pode demorar.
+- Finais de semana e feriados geralmente não possuem publicações; nesses casos, o programa informa a ausência e segue para a próxima data.
+- As senhas nunca são armazenadas em disco — são usadas apenas durante a sessão ativa.
