@@ -89,7 +89,7 @@ Dias para vencimento: {Prazo Remanescente (Dias)}
 |-----------------------------|---------------------------------------------------|
 | `Document Name`             | Nome do documento                                 |
 | `Document Number`           | Número/código identificador do documento          |
-| `Next Periodic Review Date` | Data da próxima revisão (ISO 8601 ou serial Excel)|
+| `Next Periodic Review Date` | Data da próxima revisão                           |
 | `Prazo Remanescente (Dias)` | Número de dias até o vencimento (valor inteiro)   |
 
 ---
