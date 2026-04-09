@@ -23,13 +23,6 @@ Ferramenta para busca de palavras-chave nas publicações do Diário Oficial da 
 pip install requests
 ```
 
-> A versão GUI utiliza `tkinter`, que já vem incluso na instalação padrão do Python no Windows. Em sistemas Linux, pode ser necessário instalar separadamente:
-> ```bash
-> sudo apt install python3-tk
-> ```
-
----
-
 ##  Como usar
 
 ### Versão Terminal (`LeitorDOU.py`)
