@@ -23,6 +23,8 @@ Ferramenta para busca de palavras-chave nas publicações do Diário Oficial da 
 pip install requests
 ```
 
+---
+
 ##  Como usar
 
 ### Versão Terminal (`LeitorDOU.py`)
