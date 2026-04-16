@@ -10,8 +10,6 @@ import tkinter as tk
 import tkinter.font as tkFont
 from tkinter import ttk, scrolledtext, messagebox
 
-# ─── CONSTANTES ───────────────────────────────────────────────────────────────
-
 URL_LOGIN    = "https://inlabs.in.gov.br/logar.php"
 URL_DOWNLOAD = "https://inlabs.in.gov.br/index.php?p="
 
@@ -30,7 +28,6 @@ CORES = {
     "highlight":    "#FACC15",
 }
 
-# ─── LÓGICA ───────────────────────────────────────────────────────────────────
 
 def limpar_html(texto):
     texto = re.sub(r'<[^>]+>', '', texto)
@@ -117,12 +114,12 @@ def _analisar_xml(xml_data, palavras, callback_resultado, callback_log):
         secao     = article.attrib.get("pubName",     "—")
         pagina    = article.attrib.get("numberPage",  "—")
         orgao_raw = article.attrib.get("artCategory", "—")
-        # Exibe apenas o órgão principal (primeiro segmento antes de "/" ou "-")
+        # Exibe apenas o órgão principal (primeira parte antes de "/" ou "-")
         orgao = re.split(r'[/\-]', orgao_raw)[0].strip() if orgao_raw != "—" else "—"
         link      = article.attrib.get("pdfPage",     "")
         titulo    = article.findtext(".//Identifica") or "—"
 
-        # Data de publicação — tenta pubDate no article, senão no pai
+        # Data de publicação, tenta pubDate no article
         pub_date_raw = article.attrib.get("pubDate", "")
         if not pub_date_raw:
             parent = root.find(".//body")
@@ -311,7 +308,35 @@ class App(tk.Tk):
             highlightbackground=CORES["border"],
             highlightcolor=CORES["accent"],
         )
-        self.text_palavras.insert("1.0", "ANVISA\nGLAXOSMITHKLINE")
+        self.text_palavras.insert("1.0",
+                                  "GLAXOSMITHKLINE\n"
+                                  "RESOLUÇÃO GECEX\n"
+                                  "OPERADOR ECONÔMICO AUTORIZADO\n"
+                                  "OEA\n"
+                                  "MANUAL\n"
+                                  "ANVISA\n"
+                                  "RESOLUÇÃO DE DIRETORIA COLEGIADA\n"
+                                  "RDC Nº\n"
+                                  "RDC Nº 81\n"
+                                  "GCPAF\n"
+                                  "MANUAL ANVISA DE IMPORTAÇÃO POR DUIMP\n"
+                                  "MANUAL ANVISA\n"
+                                  "DUIMP\n"
+                                  "NOVO PROCESSO DE IMPORTAÇÃO\n"
+                                  "NPI\n"
+                                  "TFVS\n"
+                                  "VIGILÂNCIA SANITÁRIA\n"
+                                  "PCCE\n"
+                                  "LPCO\n"
+                                  "ATRIBUTO\n"
+                                  "ATRIBUTOS\n"
+                                  "CATÁLOGO DE PRODUTOS\n"
+                                  "OPERADOR ESTRANGEIRO\n"
+                                  "OPERADORES ESTRANGEIROS\n"
+                                  "SNVS\n"
+                                  "MERCOSUL\n"
+                                  "PRESIDÊNCIA DA REPÚBLICA\n"
+                                  )
         self.text_palavras.pack(fill="x", padx=20, pady=(4, 16))
 
         # Botão principal
